@@ -1,0 +1,118 @@
+{
+    "actions": [
+        {
+            "id": "119;a",
+            "state": "SUCCESS",
+            "returnValue": {
+                "returnValue": {
+                    "data": {
+                        "companyName": "United Energy",
+                        "endDate": "2026-12-30T00:00:00.000Z",
+                        "errorMessage": "",
+                        "hasReportAccess": true,
+                        "postCode": "3000",
+                        "startDate": "2026-06-22T00:00:00.000Z"
+                    },
+                    "isSuccess": true
+                },
+                "cacheable": false
+            },
+            "error": []
+        }
+    ],
+    "context": {
+        "mode": "PROD",
+        "app": "siteforce:communityApp",
+        "contextPath": "/s/sfsites",
+        "pathPrefix": "",
+        "fwuid": "ZjkyMTR4bndvTWpXNFdfN1kxVEkxdzdQNGVGdW05cG5QWGMteGxFREp0ZFExNS4zLjE2MDEx",
+        "mlr": 1,
+        "uad": 1,
+        "coos": 1,
+        "loaded": {
+            "APPLICATION@markup://siteforce:communityApp": "1949_-_8mAkZlBYjSO_uANnd2IA"
+        },
+        "globalValueProviders": [
+            {
+                "type": "$Global",
+                "values": {
+                    "eswConfigDeveloperName": {
+                        "writable": true,
+                        "defaultValue": ""
+                    },
+                    "isVoiceOver": {
+                        "writable": true,
+                        "defaultValue": false
+                    },
+                    "setupAppContextId": {
+                        "writable": true,
+                        "defaultValue": ""
+                    },
+                    "density": {
+                        "writable": true,
+                        "defaultValue": ""
+                    },
+                    "srcdoc": {
+                        "writable": false,
+                        "defaultValue": false
+                    },
+                    "appContextId": {
+                        "writable": true,
+                        "defaultValue": ""
+                    },
+                    "dynamicTypeSize": {
+                        "writable": true,
+                        "defaultValue": ""
+                    }
+                }
+            }
+        ],
+        "enableAccessChecks": true,
+        "dns": "c",
+        "rns": [
+            "vlocity_cmt"
+        ],
+        "ls": 1,
+        "lairn": [],
+        "laerc": [],
+        "lav": "68",
+        "lgef": [
+            "com.salesforce.locker.enableImmediateGlobalObjectPatching",
+            "com.salesforce.locker.walkRangeProtoChainForMethods",
+            "com.salesforce.locker.enableTrustedTypesScript",
+            "com.salesforce.locker.changesSince.258",
+            "com.salesforce.locker.changesSince.256",
+            "com.salesforce.locker.enabledChangesSince.256",
+            "com.salesforce.locker.temporaryGate",
+            "com.salesforce.locker.changesSince.262",
+            "com.salesforce.locker.enableSfdcLiveObject"
+        ],
+        "cfcsd": "https://a.static.lightning.force.com/aus66.sfdc-vwfla6",
+        "cpf": 4,
+        "mna": {
+            "lightning": "interop"
+        },
+        "arse": 1,
+        "acaf": 1,
+        "icld": 1,
+        "ccv": "61705410",
+        "services": [
+            "markup://lightning:configProvider",
+            "markup://force:salesforceScopedModuleResolver",
+            "markup://force:ldsEngineCreator",
+            "markup://instrumentation:locatorService"
+        ]
+    },
+    "perfSummary": {
+        "version": "core",
+        "request": 128,
+        "actions": {
+            "119;a": {
+                "total": 110,
+                "db": 15
+            }
+        },
+        "actionsTotal": 110,
+        "overhead": 0
+    }
+}

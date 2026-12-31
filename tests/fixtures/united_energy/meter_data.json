@@ -1,0 +1,118 @@
+{
+    "actions": [
+        {
+            "id": "125;a",
+            "state": "SUCCESS",
+            "returnValue": {
+                "returnValue": {
+                    "data": {
+                        "body": {
+                            "jobId": 0,
+                            "nmi": "64070000011",
+                            "nmiData": "100,NEM12,202612311611,XXX1,\r\n200,6407000001,E1,E1,E1,,METER0001,KWH,30,\r\n300,20261225,0.749,0.778,0.766,0.814,0.774,0.721,0.713,0.713,0.444,0.155,0.163,0.143,0.167,0.151,0.163,0.269,0.244,0.171,0.147,0.179,0.155,0.171,0.159,0.155,0.171,0.147,0.167,0.224,0.208,0.818,0.244,0.265,0.244,0.240,0.159,0.155,0.167,0.147,0.167,0.151,0.615,0.704,0.700,0.713,0.693,0.717,0.697,0.704,A,,,20261226012231,\r\n300,20261226,0.709,0.742,0.737,0.794,0.766,0.717,0.713,0.709,0.713,0.704,0.717,0.697,0.717,0.704,0.704,0.713,0.693,0.721,0.704,0.534,0.212,0.342,0.204,0.212,0.248,0.228,0.232,0.424,0.285,0.440,1.087,0.888,0.362,0.306,0.595,0.265,0.224,0.237,0.224,0.228,0.240,0.224,0.248,0.232,0.717,0.713,0.725,0.704,A,,,20261227012436,\r\n300,20261227,0.729,0.753,0.733,0.790,0.778,0.721,0.713,0.717,0.713,0.713,0.713,0.709,0.717,0.704,0.725,0.704,0.725,0.713,0.774,0.725,0.713,0.175,0.155,0.195,0.188,0.183,0.188,0.261,0.228,0.192,0.265,0.742,0.778,0.745,0.742,0.737,0.742,0.896,1.124,0.970,0.941,0.961,0.932,0.798,0.745,0.204,0.192,0.179,A,,,20261228010023,\r\n300,20261228,0.183,0.163,0.171,0.237,0.208,0.175,0.171,0.167,0.171,0.159,0.179,0.151,0.179,0.155,0.171,0.163,0.167,0.171,0.155,0.183,0.204,0.212,0.261,0.371,0.265,0.269,0.476,1.079,1.226,1.381,0.949,0.631,0.725,0.700,0.929,1.014,0.876,0.672,0.599,0.814,0.615,0.570,0.509,0.839,0.334,0.326,0.302,0.326,A,,,20261229011420,\r\n300,20261229,0.293,0.318,0.277,0.367,0.310,0.306,0.277,0.297,0.273,0.297,0.273,0.297,0.273,0.297,0.216,0.163,0.465,0.530,0.652,0.599,0.619,0.599,0.599,0.932,1.153,1.128,1.173,0.921,0.847,0.814,1.144,0.704,0.672,0.652,0.579,0.558,0.521,0.273,0.269,0.253,0.261,0.265,0.248,0.224,0.147,0.175,0.147,0.167,A,,,20261230010007,\r\n900\r\n",
+                            "status": "Success"
+                        }
+                    },
+                    "isSuccess": true
+                },
+                "cacheable": false
+            },
+            "error": []
+        }
+    ],
+    "context": {
+        "mode": "PROD",
+        "app": "siteforce:communityApp",
+        "contextPath": "/s/sfsites",
+        "pathPrefix": "",
+        "fwuid": "ZjkyMTR4bndvTWpXNFdfN1kxVEkxdzdQNGVGdW05cG5QWGMteGxFREp0ZFExNS4zLjE2MDEx",
+        "mlr": 1,
+        "uad": 1,
+        "coos": 1,
+        "loaded": {
+            "APPLICATION@markup://siteforce:communityApp": "1949_-_8mAkZlBYjSO_uANnd2IA"
+        },
+        "globalValueProviders": [
+            {
+                "type": "$Global",
+                "values": {
+                    "eswConfigDeveloperName": {
+                        "writable": true,
+                        "defaultValue": ""
+                    },
+                    "isVoiceOver": {
+                        "writable": true,
+                        "defaultValue": false
+                    },
+                    "setupAppContextId": {
+                        "writable": true,
+                        "defaultValue": ""
+                    },
+                    "density": {
+                        "writable": true,
+                        "defaultValue": ""
+                    },
+                    "srcdoc": {
+                        "writable": false,
+                        "defaultValue": false
+                    },
+                    "appContextId": {
+                        "writable": true,
+                        "defaultValue": ""
+                    },
+                    "dynamicTypeSize": {
+                        "writable": true,
+                        "defaultValue": ""
+                    }
+                }
+            }
+        ],
+        "enableAccessChecks": true,
+        "dns": "c",
+        "rns": [
+            "vlocity_cmt"
+        ],
+        "ls": 1,
+        "lairn": [],
+        "laerc": [],
+        "lav": "68",
+        "lgef": [
+            "com.salesforce.locker.enableImmediateGlobalObjectPatching",
+            "com.salesforce.locker.walkRangeProtoChainForMethods",
+            "com.salesforce.locker.enableTrustedTypesScript",
+            "com.salesforce.locker.changesSince.258",
+            "com.salesforce.locker.changesSince.256",
+            "com.salesforce.locker.enabledChangesSince.256",
+            "com.salesforce.locker.temporaryGate",
+            "com.salesforce.locker.changesSince.262",
+            "com.salesforce.locker.enableSfdcLiveObject"
+        ],
+        "cfcsd": "https://a.static.lightning.force.com/aus66.sfdc-vwfla6",
+        "cpf": 4,
+        "mna": {
+            "lightning": "interop"
+        },
+        "arse": 1,
+        "acaf": 1,
+        "icld": 1,
+        "ccv": "61705410",
+        "services": [
+            "markup://lightning:configProvider",
+            "markup://force:salesforceScopedModuleResolver",
+            "markup://force:ldsEngineCreator",
+            "markup://instrumentation:locatorService"
+        ]
+    },
+    "perfSummary": {
+        "version": "core",
+        "request": 1147,
+        "actions": {
+            "125;a": {
+                "total": 1126,
+                "db": 5
+            }
+        },
+        "actionsTotal": 1126,
+        "overhead": 0
+    }
+}

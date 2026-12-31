@@ -1,0 +1,157 @@
+{
+    "actions": [
+        {
+            "id": "113;a",
+            "state": "SUCCESS",
+            "returnValue": {
+                "returnValue": {
+                    "data": {
+                        "hasNmiAssignmentsForEnergyUsage": true,
+                        "nmiAssignmentsForEnergyUsage": [
+                            {
+                                "Id": "a1B000000000000001",
+                                "Name": "NMI-ASSIGN-0000001",
+                                "Authorised_Representative__c": false,
+                                "Customer_Property_Relationship__c": "Responsible Party",
+                                "NMI__c": "a1C000000000000001",
+                                "Status__c": "Active",
+                                "Is_Default_NMI__c": false,
+                                "CreatedDate": "2024-01-01T00:00:00.000Z",
+                                "NMI__r": {
+                                    "Name": "64070000011",
+                                    "Display_Address__c": "1 EXAMPLE STREET MELBOURNE VIC 3000",
+                                    "Customer_Type__c": "Residential",
+                                    "Id": "a1C000000000000001"
+                                }
+                            },
+                            {
+                                "Id": "a1B000000000000002",
+                                "Name": "NMI-ASSIGN-0000002",
+                                "Authorised_Representative__c": false,
+                                "Customer_Property_Relationship__c": "Verified Interested Party",
+                                "NMI__c": "a1C000000000000002",
+                                "Description__c": "Home",
+                                "Status__c": "Active",
+                                "Is_Default_NMI__c": false,
+                                "CreatedDate": "2024-01-01T00:00:00.000Z",
+                                "NMI__r": {
+                                    "Name": "64070000001",
+                                    "Display_Address__c": "1 EXAMPLE STREET MELBOURNE VIC 3000",
+                                    "Customer_Type__c": "Residential",
+                                    "Id": "a1C000000000000002"
+                                }
+                            }
+                        ],
+                        "plannedOutage": {
+                            "Active__c": true,
+                            "Heading__c": "N/A",
+                            "Message__c": "<p><span style=\"font-size: 14px;\">Have a battery or EV? Ensure your setup can handle the extra demand to avoid a blown fuse</span><span style=\"font-family: Aptos, sans-serif; font-size: 12pt;\"> </span><a href=\"https://www.unitedenergy.com.au/electricity-needs/?utm_source=myEnergy&amp;utm_medium=banner&amp;utm_campaign=blown-fuse-2026\" rel=\"noopener noreferrer\" target=\"_blank\" style=\"font-family: Aptos, sans-serif; font-size: 12pt;\"><u>Learn more</u></a></p>",
+                            "Type__c": "ENERGY USAGE UE",
+                            "Sub_Type__c": "Pre-planned outage notification UE",
+                            "Id": "a80OY000009mr1eYAA"
+                        },
+                        "totalCountNmiAssignsForEnergyUsage": 2
+                    },
+                    "isSuccess": true
+                },
+                "cacheable": false
+            },
+            "error": []
+        }
+    ],
+    "context": {
+        "mode": "PROD",
+        "app": "siteforce:communityApp",
+        "contextPath": "/s/sfsites",
+        "pathPrefix": "",
+        "fwuid": "ZjkyMTR4bndvTWpXNFdfN1kxVEkxdzdQNGVGdW05cG5QWGMteGxFREp0ZFExNS4zLjE2MDEx",
+        "mlr": 1,
+        "uad": 1,
+        "coos": 1,
+        "loaded": {
+            "APPLICATION@markup://siteforce:communityApp": "1949_-_8mAkZlBYjSO_uANnd2IA"
+        },
+        "globalValueProviders": [
+            {
+                "type": "$Global",
+                "values": {
+                    "eswConfigDeveloperName": {
+                        "writable": true,
+                        "defaultValue": ""
+                    },
+                    "isVoiceOver": {
+                        "writable": true,
+                        "defaultValue": false
+                    },
+                    "setupAppContextId": {
+                        "writable": true,
+                        "defaultValue": ""
+                    },
+                    "density": {
+                        "writable": true,
+                        "defaultValue": ""
+                    },
+                    "srcdoc": {
+                        "writable": false,
+                        "defaultValue": false
+                    },
+                    "appContextId": {
+                        "writable": true,
+                        "defaultValue": ""
+                    },
+                    "dynamicTypeSize": {
+                        "writable": true,
+                        "defaultValue": ""
+                    }
+                }
+            }
+        ],
+        "enableAccessChecks": true,
+        "dns": "c",
+        "rns": [
+            "vlocity_cmt"
+        ],
+        "ls": 1,
+        "lairn": [],
+        "laerc": [],
+        "lav": "68",
+        "lgef": [
+            "com.salesforce.locker.enableImmediateGlobalObjectPatching",
+            "com.salesforce.locker.walkRangeProtoChainForMethods",
+            "com.salesforce.locker.enableTrustedTypesScript",
+            "com.salesforce.locker.changesSince.258",
+            "com.salesforce.locker.changesSince.256",
+            "com.salesforce.locker.enabledChangesSince.256",
+            "com.salesforce.locker.temporaryGate",
+            "com.salesforce.locker.changesSince.262",
+            "com.salesforce.locker.enableSfdcLiveObject"
+        ],
+        "cfcsd": "https://a.static.lightning.force.com/aus66.sfdc-vwfla6",
+        "cpf": 4,
+        "mna": {
+            "lightning": "interop"
+        },
+        "arse": 1,
+        "acaf": 1,
+        "icld": 1,
+        "ccv": "61705410",
+        "services": [
+            "markup://lightning:configProvider",
+            "markup://force:salesforceScopedModuleResolver",
+            "markup://force:ldsEngineCreator",
+            "markup://instrumentation:locatorService"
+        ]
+    },
+    "perfSummary": {
+        "version": "core",
+        "request": 161,
+        "actions": {
+            "113;a": {
+                "total": 141,
+                "db": 16
+            }
+        },
+        "actionsTotal": 141,
+        "overhead": 0
+    }
+}
