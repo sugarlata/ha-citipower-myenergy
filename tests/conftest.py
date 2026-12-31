@@ -42,14 +42,15 @@ if HAS_HA:
         """Start a local aiohttp server for the portal's routes and point the client at it.
 
         ``serve(routes)`` takes ``(method, path, handler)`` tuples and returns the server's origin.
-        The portal's URLs live in module globals, so they are patched in every module that
-        imported them by name. ``socket_enabled`` lifts the test package's socket ban; the server
-        only listens on loopback.
+        Every distributor in ``DISTRIBUTORS`` is pointed at the server (``portal_at``), so code
+        that looks a distributor up after this, by key or from entry data, talks to it.
+        ``socket_enabled`` lifts the test package's socket ban; the server only listens on
+        loopback.
         """
         from aiohttp import web
         from aiohttp.test_utils import TestServer
 
-        from custom_components.citipower_myenergy import api, aura, auth
+        from custom_components.citipower_myenergy.distributors import DISTRIBUTORS
 
         servers: list[TestServer] = []
 
@@ -61,18 +62,8 @@ if HAS_HA:
             await server.start_server()
             servers.append(server)
             origin = str(server.make_url("")).rstrip("/")
-            for module in (aura, auth, api):
-                for name, path in (
-                    ("BASE_URL", ""),
-                    ("AURA_ENDPOINT", "/s/sfsites/aura"),
-                    ("LOGIN_PAGE", "/s/login/"),
-                    ("HOME_PAGE", "/s/"),
-                    ("USAGE_PAGE", "/s/energy-usage"),
-                    ("REMOTING_ENDPOINT", "/apexremote"),
-                    ("SESSION_TIME_URL", "/session"),
-                ):
-                    if hasattr(module, name):
-                        monkeypatch.setattr(module, name, f"{origin}{path}")
+            for key in list(DISTRIBUTORS):
+                monkeypatch.setitem(DISTRIBUTORS, key, portal_at(origin, key))
             return origin
 
         yield _serve
@@ -91,6 +82,20 @@ def pytest_ignore_collect(collection_path: Path, config) -> bool | None:
     if not HAS_HA and collection_path.name.startswith("test_ha_"):
         return True
     return None
+
+
+def portal_at(origin: str, key: str = "citipower_powercor"):
+    """Return a distributor exactly as shipped except that its portal lives at ``origin``.
+
+    Only the host changes: the name, key and username suffix stay the real ones, so a test
+    against a local server still checks what that distributor's browser would send.
+    """
+    from dataclasses import replace
+
+    from custom_components.citipower_myenergy.distributors import DISTRIBUTORS
+
+    # Even if the table is already patched, only base_url ever differs from what ships.
+    return replace(DISTRIBUTORS[key], base_url=origin)
 
 
 def load_text(name: str) -> str:

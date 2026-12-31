@@ -7,26 +7,13 @@ from datetime import timedelta, timezone
 DOMAIN = "citipower_myenergy"
 
 # --- Portal -------------------------------------------------------------------
-# myEnergy is a Salesforce Experience Cloud site shared by CitiPower, Powercor
-# and United Energy. Customer pages live under /s/; the MFA step is a classic
-# Visualforce page under /apex/.
-
-BASE_URL = "https://myenergy.powercor.com.au"
-COMMUNITY_PATH = "/s"
-AURA_ENDPOINT = f"{BASE_URL}{COMMUNITY_PATH}/sfsites/aura"
-LOGIN_PAGE = f"{BASE_URL}{COMMUNITY_PATH}/login/"
-HOME_PAGE = f"{BASE_URL}{COMMUNITY_PATH}/"
-USAGE_PAGE = f"{BASE_URL}{COMMUNITY_PATH}/energy-usage"
-REMOTING_ENDPOINT = f"{BASE_URL}/apexremote"
-SESSION_TIME_URL = f"{BASE_URL}/_nc_external/system/security/session/SessionTimeServlet"
+# myEnergy is a Salesforce Experience Cloud site run by CitiPower/Powercor and by
+# United Energy on separate hosts. Customer pages live under /s/; the MFA step is a
+# classic Visualforce page under /apex/. Hosts, URLs and the username suffix are per
+# distributor: see distributors.py.
 
 AURA_APP = "siteforce:communityApp"
 LOGIN_AURA_APP = "siteforce:loginApp2"
-
-# The login form appends the network's brand to the email address before
-# posting it: CitiPower/Powercor accounts are "<email>.VPN" (Victoria Power
-# Networks). United Energy uses the same portal with its own suffix.
-USERNAME_SUFFIX = ".VPN"
 
 # --- Apex methods -------------------------------------------------------------
 
@@ -84,6 +71,9 @@ KEEPALIVE_RETRY = timedelta(minutes=2)
 # needs a fresh verification code anyway.
 
 CONF_SID = "sid"
+# Which distributor's portal the entry signs in to (distributors.py). Absent in entries made
+# before United Energy was supported, which are all CitiPower/Powercor.
+CONF_DISTRIBUTOR = "distributor"
 CONF_COOKIES = "cookies"
 CONF_NMI = "nmi"
 CONF_NMI_ID = "nmi_id"

@@ -11,10 +11,14 @@ pytest -q
 |---|---|---|
 | `tests/test_portal.py` | no | Aura/remoting parsing, MFA page, redirects, URL masking |
 | `tests/test_nem12.py` | no | NEM12 parsing, hourly roll-up, units, 400 records, models, chunking |
+| `tests/test_united_energy_fixtures.py` | no | the same parsing checks against the United Energy captures (login page, MFA page, two NMIs, 30-minute NEM12) |
 | `tests/test_tariff*.py` | no | tariff pricing and per-period breakdown, the pricing clock (time zones, 23 and 25 hour days), the supply-charge modes (`test_tariff_supply_modes.py`), options-flow form helpers and strings |
 | `tests/test_ha_options_flow.py` | yes | the tariff options flow, including the clock change and repricing prompt |
 | `tests/test_ha_config_flow.py` | yes | full flow, bad password, bad code + retry, resend, NMI choice, reauth |
 | `tests/test_ha_statistics.py` | yes | first import, append-only, repair on change, separate export stat; running totals that do not join (`test_chain_*`: seeded breaks are healed or raise the repair notice, one writer at a time, the write trail, the Repairs flow) |
+| `tests/test_distributors.py` | no | distributor table, derived URLs, missing key = CitiPower/Powercor, unknown key refused |
+| `tests/test_ha_auth.py` | yes | the whole sign-in against a local server, once per distributor on its own captures (username suffix, `Origin`) |
+| `tests/test_ha_distributors.py` | yes | distributor choice, reauth per distributor, older entries, setup and device per distributor, a Powercor and a UE entry polled together, each on its own captures |
 | `tests/test_ha_tls.py` | yes | SSL context trusts the shipped intermediate and still verifies; sessions share a connector, not cookies |
 
 The pricing-clock tests need a time zone database. Linux and macOS have one; Windows does not,
@@ -25,7 +29,7 @@ Without `pytest-homeassistant-custom-component` installed, `test_ha_*` are skipp
 
 ## Fixtures
 
-`tests/fixtures/` holds real portal responses with personal data replaced:
+`tests/fixtures/` holds real CitiPower/Powercor portal responses with personal data replaced:
 
 | fixture | from |
 |---|---|
@@ -42,6 +46,18 @@ Without `pytest-homeassistant-custom-component` installed, `test_ha_*` are skipp
 
 Substitutions: NMI `61026…` → `61020000001`, email → `user@example.com`,
 address → `1 EXAMPLE STREET MELBOURNE VIC 3000`, Salesforce user/contact ids → zeros.
+
+`tests/fixtures/united_energy/` holds the same set of files from a United Energy browser sign-in
+and download (31 Dec 2026), scrubbed from a HAR, plus `login_page.html`, which was never
+captured for CitiPower/Powercor. They were also anonymised by hand: the contact/user blocks
+removed, Salesforce record ids and `CreatedDate` replaced, the account start date moved, and the
+NEM12 readings scaled by an unrecorded factor, so the totals are not real use. Substitutions: NMIs → `64070000001` and `64070000011` (the meter data is for
+`64070000011`, so its 10-digit form is `6407000001`), meter serial → `METER0001`, the rest as
+above. They show a browser's responses; the integration itself had not yet signed in to United
+Energy when they were taken.
+
+Each distributor's tests replay its own captures. Never relabel one distributor's capture as
+another's; a value that was not captured is staged in the test and says so.
 
 ## Capturing new portal traffic
 

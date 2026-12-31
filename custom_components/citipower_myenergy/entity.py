@@ -10,19 +10,22 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_ADDRESS, CONF_COMPANY, DOMAIN
 from .coordinator import MyEnergyCoordinator
+from .distributors import distributor_for
 
 
 def device_info(coordinator: MyEnergyCoordinator) -> DeviceInfo:
     """Describe the NMI's device; every entity of the entry attaches to it."""
+    # Setup has already refused an entry whose distributor is unknown.
+    distributor = distributor_for(coordinator.config_entry.data)
     return DeviceInfo(
         identifiers={(DOMAIN, coordinator.nmi)},
         name=f"myEnergy {coordinator.site_name}",
-        manufacturer=coordinator.config_entry.data.get(CONF_COMPANY) or "CitiPower / Powercor",
+        manufacturer=coordinator.config_entry.data.get(CONF_COMPANY) or distributor.name,
         model="Smart meter",
         serial_number=coordinator.nmi,
         suggested_area=None,
         entry_type=DeviceEntryType.SERVICE,
-        configuration_url="https://myenergy.powercor.com.au/s/energy-usage",
+        configuration_url=distributor.usage_page,
     )
 
 

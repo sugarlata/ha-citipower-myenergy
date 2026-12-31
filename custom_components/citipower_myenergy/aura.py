@@ -21,14 +21,8 @@ from urllib.parse import urljoin
 import aiohttp
 from yarl import URL
 
-from .const import (
-    AURA_APP,
-    AURA_ENDPOINT,
-    BASE_URL,
-    BROWSER_HEADERS,
-    IGNORED_COOKIE_PREFIXES,
-    USAGE_PAGE,
-)
+from .const import AURA_APP, BROWSER_HEADERS, IGNORED_COOKIE_PREFIXES
+from .distributors import Distributor
 from .exceptions import (
     MyEnergyApiError,
     MyEnergyAuthError,
@@ -68,14 +62,16 @@ def page_headers() -> dict[str, str]:
     }
 
 
-def xhr_headers(referer: str = USAGE_PAGE, content_type: str | None = None) -> dict[str, str]:
-    """Headers for a background request from a page."""
+def xhr_headers(
+    distributor: Distributor, referer: str | None = None, content_type: str | None = None
+) -> dict[str, str]:
+    """Headers for a background request from one of the distributor's pages."""
     return {
         **BROWSER_HEADERS,
         "Accept": "*/*",
         "Content-Type": content_type or "application/x-www-form-urlencoded; charset=UTF-8",
-        "Origin": BASE_URL,
-        "Referer": referer,
+        "Origin": distributor.base_url,
+        "Referer": referer or distributor.usage_page,
         "Sec-Fetch-Dest": "empty",
         "Sec-Fetch-Mode": "cors",
         "Sec-Fetch-Site": "same-origin",
@@ -152,6 +148,7 @@ async def async_load_page_context(
 
 async def async_post_aura(
     session: aiohttp.ClientSession,
+    distributor: Distributor,
     aura: AuraContext,
     classname: str,
     method: str,
@@ -160,7 +157,7 @@ async def async_post_aura(
     referer: str,
     request_number: int = 1,
 ) -> Any:
-    """Post one Apex action to the Aura endpoint and return its result."""
+    """Post one Apex action to the distributor's Aura endpoint and return its result."""
     payload = {
         "message": build_message(classname, method, params),
         "aura.context": json.dumps(aura.context),
@@ -169,10 +166,10 @@ async def async_post_aura(
     }
     try:
         async with session.post(
-            AURA_ENDPOINT,
+            distributor.aura_endpoint,
             params={"r": str(request_number), "aura.ApexAction.execute": "1"},
             data=payload,
-            headers=xhr_headers(referer=referer),
+            headers=xhr_headers(distributor, referer=referer),
             timeout=REQUEST_TIMEOUT,
         ) as response:
             text = await response.text()
@@ -193,13 +190,16 @@ class MyEnergyAuraClient:
     def __init__(
         self,
         session: aiohttp.ClientSession,
+        distributor: Distributor,
         cookies: dict[str, str],
         context: AuraContext | None = None,
         on_change: Callable[[AuraContext | None, dict[str, str]], Awaitable[None]] | None = None,
     ) -> None:
         """Seed the jar with the cookies kept from sign-in."""
         self._session = session
-        self._session.cookie_jar.update_cookies(cookies, response_url=URL(BASE_URL))
+        self._distributor = distributor
+        # Scoped to the distributor's host, or the jar would never send them back to it.
+        self._session.cookie_jar.update_cookies(cookies, response_url=URL(distributor.base_url))
         self._aura = context
         self._on_change = on_change
         self._counter = itertools.count(1)
@@ -208,6 +208,11 @@ class MyEnergyAuraClient:
     def session(self) -> aiohttp.ClientSession:
         """Return the underlying HTTP session."""
         return self._session
+
+    @property
+    def distributor(self) -> Distributor:
+        """Return the distributor whose portal this client talks to."""
+        return self._distributor
 
     @property
     def aura(self) -> AuraContext | None:
@@ -222,7 +227,7 @@ class MyEnergyAuraClient:
     async def async_refresh(self) -> AuraContext:
         """Reload the usage page for a fresh framework id and token."""
         _LOGGER.debug("Loading a portal page for a fresh Aura context")
-        self._aura = await async_load_page_context(self._session, USAGE_PAGE)
+        self._aura = await async_load_page_context(self._session, self._distributor.usage_page)
         await self._async_notify()
         return self._aura
 
@@ -235,7 +240,11 @@ class MyEnergyAuraClient:
         try:
             async with self._session.get(
                 url,
-                headers={**BROWSER_HEADERS, "Accept": "*/*", "Referer": USAGE_PAGE},
+                headers={
+                    **BROWSER_HEADERS,
+                    "Accept": "*/*",
+                    "Referer": self._distributor.usage_page,
+                },
                 timeout=REQUEST_TIMEOUT,
                 allow_redirects=False,
             ) as response:
@@ -276,11 +285,12 @@ class MyEnergyAuraClient:
         assert self._aura is not None
         return await async_post_aura(
             self._session,
+            self._distributor,
             self._aura,
             classname,
             method,
             params,
             page_uri="/s/energy-usage",
-            referer=USAGE_PAGE,
+            referer=self._distributor.usage_page,
             request_number=next(self._counter),
         )

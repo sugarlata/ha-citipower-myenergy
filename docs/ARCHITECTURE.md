@@ -33,11 +33,21 @@ flowchart TB
         exc["exceptions.py"]
         const["const.py"]
         tariff["tariff.py"]
+        dist["distributors.py<br/>portal per distributor"]
         tform["tariff_form.py"]
     end
     ha --> io
     io --> pure
 ```
+
+`distributors.py` holds one frozen `Distributor` per portal (CitiPower/Powercor, United
+Energy): key, name, base URL and username suffix, with every URL derived from the base. The
+login (`MyEnergyLogin`), the Aura client (`MyEnergyAuraClient`, which also scopes restored
+cookies to the distributor's host) and `MyEnergyApi` (through its client) are given one
+explicitly; there are no URL globals, so entries for both distributors run side by side. The
+entry stores the key as `distributor`; `distributor_for(entry.data)` returns CitiPower/Powercor
+when it is absent (entries made before United Energy support) and raises `UnknownDistributor`
+for a key it does not know, which fails setup rather than guess another portal.
 
 `tls.py` creates every HTTP session the integration uses (config flow and runtime).
 The portal omits its TLS intermediate certificate, so the session's trust store is
@@ -52,21 +62,24 @@ real (anonymised) portal responses.
 
 ```mermaid
 flowchart TD
-    user["<b>user step</b><br/>email, password"]
+    user["<b>user step</b><br/>distributor, email, password"]
     login["MyEnergyLogin.async_submit_credentials<br/>1. GET /s/login/ → Aura context (loginApp2, token 'null')<br/>2. POST /s/sfsites/aura communityLogin → frontdoor.jsp URL (one-time sid)<br/>3. GET frontdoor.jsp → script redirect → /apex/MFA_Enabler<br/>4. parse_mfa_page(): remoting signatures, options, view state, final form"]
     method["<b>method step</b><br/>email | sms<br/>(skipped if only email is offered)"]
     send["async_send_code<br/>POST /apexremote initiateMFA([method]) → verificationIdentifier"]
     code["<b>code step</b><br/>6 digits (or resend)"]
     verify["async_verify_code<br/>1. POST /apexremote verifyMFA([code, id, isRegistration, method])<br/>2. POST /MFA_Enabler (form + view state) → script redirect /s/<br/>async_finish: GET /s/energy-usage → Aura context + CSRF token cookie"]
     nmi["<b>NMI list</b><br/>getEnergyUsageDetailWrapper → nmi step if more than one<br/>retrieveAccountHolderInfo → company name"]
-    entry["<b>entry data</b><br/>nmi, nmi ids, address, description, company, cookies, signed_in_at<br/>(no password, ever)"]
+    entry["<b>entry data</b><br/>distributor, nmi, nmi ids, address, description, company, cookies, signed_in_at<br/>(no password, ever)"]
     user --> login --> method
     method --> send --> code
     code --> verify --> nmi --> entry
 ```
 
-Reauth runs the same steps. It aborts with `wrong_account` if the login can't
-see the entry's NMI.
+Reauth runs the same steps from its own form (`reauth_confirm`: email and password only), on the
+entry's stored distributor; it does not offer the choice again. It aborts with `wrong_account`
+if the login can't see the entry's NMI, and with `unknown_distributor` if the entry names a
+distributor this version does not know. A successful reauth writes the distributor key, so an
+older entry names it from then on.
 
 ## Runtime
 

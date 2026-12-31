@@ -6,6 +6,7 @@ import logging
 
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryError
 
 from .api import MyEnergyApi
 from .aura import MyEnergyAuraClient
@@ -18,6 +19,7 @@ from .const import (
     CONF_SIGNED_IN_AT,
 )
 from .coordinator import MyEnergyConfigEntry, MyEnergyCoordinator
+from .distributors import UnknownDistributor, distributor_for
 from .session_store import get_session_store
 from .tariff import prime_zones
 from .tls import async_create_session
@@ -34,6 +36,12 @@ def site_name(data: dict) -> str:
 
 async def async_setup_entry(hass: HomeAssistant, entry: MyEnergyConfigEntry) -> bool:
     """Set up myEnergy from a config entry."""
+    try:
+        # Entries made before United Energy was supported name none: CitiPower/Powercor.
+        distributor = distributor_for(entry.data)
+    except UnknownDistributor as err:
+        # Likely an entry from a newer version; guessing would send its cookies to another host.
+        raise ConfigEntryError(f"{err}; update the integration or set the entry up again") from err
     # Load every zone a tariff can use off the event loop; ZoneInfo reads the disk.
     if missing := await hass.async_add_executor_job(prime_zones):
         _LOGGER.warning(
@@ -54,6 +62,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MyEnergyConfigEntry) -> 
     entry.async_on_unload(session.close)
     client = MyEnergyAuraClient(
         session,
+        distributor,
         store.cookies(entry.entry_id, signed_in_at) or entry.data[CONF_COOKIES],
         context=store.context(entry.entry_id, signed_in_at),
         on_change=_remember,

@@ -3,7 +3,7 @@
 The sequence the browser follows, and this replays:
 
 1. ``LightningLoginFormController.communityLogin`` over Aura with the email
-   (plus the network's ``.VPN`` suffix) and password. It returns a
+   (plus the network's suffix: ``.VPN`` or ``.UE``) and password. It returns a
    ``frontdoor.jsp`` URL carrying a one-time session id.
 2. ``frontdoor.jsp`` trades that for session cookies and script-redirects to
    the Visualforce page ``/apex/MFA_Enabler``.
@@ -16,6 +16,10 @@ The sequence the browser follows, and this replays:
 
 The password is used once and never stored. What comes out is the cookie jar
 and an Aura context, which is all later requests need.
+
+Every URL, the ``Origin`` header and the username suffix come from the ``Distributor``
+the login is made for: CitiPower/Powercor and United Energy run the same site on
+separate hosts.
 """
 
 from __future__ import annotations
@@ -40,17 +44,12 @@ from .aura import (
 from .const import (
     APEX_LOGIN_CLASS,
     APEX_LOGIN_METHOD,
-    BASE_URL,
-    HOME_PAGE,
     LOGIN_AURA_APP,
-    LOGIN_PAGE,
     MFA_INITIATE,
     MFA_METHOD_EMAIL,
     MFA_VERIFY,
-    REMOTING_ENDPOINT,
-    USAGE_PAGE,
-    USERNAME_SUFFIX,
 )
+from .distributors import Distributor
 from .exceptions import (
     MyEnergyApiError,
     MyEnergyAuthError,
@@ -74,14 +73,6 @@ from .portal import (
 _LOGGER = logging.getLogger(__name__)
 
 
-def portal_username(email: str) -> str:
-    """Return the username the portal expects for an email address."""
-    email = email.strip()
-    if email.lower().endswith(USERNAME_SUFFIX.lower()):
-        return email
-    return f"{email}{USERNAME_SUFFIX}"
-
-
 @dataclass(slots=True)
 class SignedIn:
     """The outcome of a completed sign-in."""
@@ -93,9 +84,10 @@ class SignedIn:
 class MyEnergyLogin:
     """Drive the interactive sign-in and hand back a usable session."""
 
-    def __init__(self, session: aiohttp.ClientSession) -> None:
-        """Use this session's cookie jar to collect the login cookies."""
+    def __init__(self, session: aiohttp.ClientSession, distributor: Distributor) -> None:
+        """Sign in to this distributor's portal, collecting cookies in the session's jar."""
         self._session = session
+        self._distributor = distributor
         self._mfa_page: MfaPage | None = None
         self._mfa_url: str | None = None
         self._method: str = MFA_METHOD_EMAIL
@@ -109,6 +101,11 @@ class MyEnergyLogin:
         return self._session
 
     @property
+    def distributor(self) -> Distributor:
+        """Return the distributor whose portal this login signs in to."""
+        return self._distributor
+
+    @property
     def mfa_page(self) -> MfaPage | None:
         """Return the verification page reached after the password, if any."""
         return self._mfa_page
@@ -120,16 +117,27 @@ class MyEnergyLogin:
 
     async def async_submit_credentials(self, email: str, password: str) -> MfaPage | None:
         """Post the password; return the MFA page, or None if none was needed."""
-        login_context = await async_load_page_context(self._session, LOGIN_PAGE, LOGIN_AURA_APP)
+        portal = self._distributor
+        login_context = await async_load_page_context(
+            self._session, portal.login_page, LOGIN_AURA_APP
+        )
         try:
             result = await async_post_aura(
                 self._session,
+                portal,
                 login_context,
                 APEX_LOGIN_CLASS,
                 APEX_LOGIN_METHOD,
-                {"username": portal_username(email), "password": password, "startUrl": "/s/"},
+                # startUrl "/s/" is what the CitiPower/Powercor browser sends. Not yet seen
+                # for United Energy, whose MFA page carried retURL=/apex/CommunitiesLanding;
+                # nothing below depends on where the portal says it will return to.
+                {
+                    "username": portal.portal_username(email),
+                    "password": password,
+                    "startUrl": "/s/",
+                },
                 page_uri="/s/login/",
-                referer=LOGIN_PAGE,
+                referer=portal.login_page,
             )
         except (MyEnergyApiError, MyEnergyAuthError) as err:
             raise MyEnergyInvalidAuth(str(err)) from err
@@ -158,7 +166,7 @@ class MyEnergyLogin:
             # guessing.
             raise MyEnergyApiError(
                 "This account has not finished setting up multi-factor "
-                "authentication. Sign in once at myenergy.powercor.com.au, then try again."
+                f"authentication. Sign in once at {self._distributor.host}, then try again."
             )
 
     async def async_verify_code(self, code: str) -> SignedIn:
@@ -177,7 +185,7 @@ class MyEnergyLogin:
 
         # verifyMFA only checks the code; posting the page's form is what
         # tells Salesforce the login flow is finished.
-        target = urljoin(BASE_URL, page.final_form_action)
+        target = urljoin(self._distributor.base_url, page.final_form_action)
         try:
             async with self._session.post(
                 target,
@@ -185,7 +193,7 @@ class MyEnergyLogin:
                 headers={
                     **page_headers(),
                     "Content-Type": "application/x-www-form-urlencoded",
-                    "Origin": BASE_URL,
+                    "Origin": self._distributor.base_url,
                     "Referer": self._mfa_url or target,
                 },
                 timeout=REQUEST_TIMEOUT,
@@ -205,7 +213,7 @@ class MyEnergyLogin:
     async def async_finish(self) -> SignedIn:
         """Confirm the session reaches a signed-in page and return it."""
         try:
-            context = await async_load_page_context(self._session, USAGE_PAGE)
+            context = await async_load_page_context(self._session, self._distributor.usage_page)
         except MyEnergyAuthError as err:
             raise MyEnergyInvalidCode(
                 "The portal did not complete the sign-in after the code was accepted"
@@ -242,7 +250,8 @@ class MyEnergyLogin:
                 url = urljoin(final_url, redirect)
                 continue
 
-            if final_url.startswith(HOME_PAGE) and read_cookie(self._session, "sid"):
+            home = self._distributor.home_page
+            if final_url.startswith(home) and read_cookie(self._session, "sid"):
                 _LOGGER.debug("Signed in without a verification step")
                 return None
             raise MyEnergyApiError(
@@ -256,13 +265,20 @@ class MyEnergyLogin:
         self._tid += 1
         body = build_remoting_call(page, method, data, self._tid)
         headers = {
-            **xhr_headers(referer=self._mfa_url or BASE_URL, content_type="application/json"),
+            **xhr_headers(
+                self._distributor,
+                referer=self._mfa_url or self._distributor.base_url,
+                content_type="application/json",
+            ),
             "X-Requested-With": "XMLHttpRequest",
             "X-User-Agent": "Visualforce-Remoting",
         }
         try:
             async with self._session.post(
-                REMOTING_ENDPOINT, json=body, headers=headers, timeout=REQUEST_TIMEOUT
+                self._distributor.remoting_endpoint,
+                json=body,
+                headers=headers,
+                timeout=REQUEST_TIMEOUT,
             ) as response:
                 if response.status != 200:
                     raise MyEnergyApiError(f"{method} failed with HTTP {response.status}")

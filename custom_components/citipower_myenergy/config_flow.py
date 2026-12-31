@@ -1,9 +1,10 @@
-"""Config flow for CitiPower & Powercor myEnergy.
+"""Config flow for the myEnergy portals (CitiPower/Powercor and United Energy).
 
-Mirrors the portal: email and password, then a choice of email or SMS for the
-verification code, then the code. The password is used once and never stored;
-the portal asks for a new code on every sign-in, so keeping it would buy
-nothing.
+Mirrors the portal: distributor, email and password, then a choice of email or SMS
+for the verification code, then the code. Reauth signs in to the distributor the
+entry already has and does not ask for it again. The password is used once and
+never stored; the portal asks for a new code on every sign-in, so keeping it would
+buy nothing.
 """
 
 from __future__ import annotations
@@ -44,6 +45,7 @@ from .const import (
     CONF_COMPANY,
     CONF_COOKIES,
     CONF_DESCRIPTION,
+    CONF_DISTRIBUTOR,
     CONF_KEEPALIVE_MINUTES,
     CONF_MFA_METHOD,
     CONF_NMI,
@@ -59,6 +61,14 @@ from .const import (
     MFA_METHOD_SMS,
     MIN_KEEPALIVE_MINUTES,
 )
+from .distributors import (
+    DEFAULT_DISTRIBUTOR,
+    DISTRIBUTORS,
+    Distributor,
+    UnknownDistributor,
+    distributor_for,
+    get_distributor,
+)
 from .exceptions import (
     MyEnergyApiError,
     MyEnergyCannotConnect,
@@ -73,7 +83,7 @@ from .tls import async_create_session
 
 _LOGGER = logging.getLogger(__name__)
 
-STEP_USER_SCHEMA = vol.Schema(
+CREDENTIALS_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_EMAIL): TextSelector(
             TextSelectorConfig(type=TextSelectorType.EMAIL, autocomplete="username")
@@ -83,6 +93,19 @@ STEP_USER_SCHEMA = vol.Schema(
         ),
     }
 )
+
+# A new entry also chooses the portal; reauth reuses the entry's (CREDENTIALS_SCHEMA alone).
+STEP_USER_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_DISTRIBUTOR, default=DEFAULT_DISTRIBUTOR): SelectSelector(
+            SelectSelectorConfig(
+                options=list(DISTRIBUTORS),
+                translation_key=CONF_DISTRIBUTOR,
+                mode=SelectSelectorMode.DROPDOWN,
+            )
+        ),
+    }
+).extend(CREDENTIALS_SCHEMA.schema)
 
 STEP_CODE_SCHEMA = vol.Schema(
     {
@@ -102,6 +125,7 @@ class MyEnergyConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         """Hold state that spans the sign-in steps."""
         self._login: MyEnergyLogin | None = None
+        self._distributor: Distributor | None = None
         self._signed_in: SignedIn | None = None
         self._nmis: list[NmiInfo] = []
         self._code_error = ""
@@ -125,11 +149,18 @@ class MyEnergyConfigFlow(ConfigFlow, domain=DOMAIN):
         return MyEnergyOptionsFlow()
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Collect the email and password."""
+        """Collect the distributor, email and password."""
+        if user_input is not None:
+            self._distributor = get_distributor(user_input[CONF_DISTRIBUTOR])
+        return await self._async_step_credentials(user_input)
+
+    async def _async_step_credentials(self, user_input: dict[str, Any] | None) -> ConfigFlowResult:
+        """Sign in to the chosen (or, for reauth, the entry's) distributor."""
         errors: dict[str, str] = {}
         if user_input is not None:
+            assert self._distributor is not None
             await self._async_close_login()  # a retry must not leave the last session open
-            self._login = MyEnergyLogin(await async_create_session(self.hass))
+            self._login = MyEnergyLogin(await async_create_session(self.hass), self._distributor)
             try:
                 page = await self._login.async_submit_credentials(
                     user_input[CONF_EMAIL], user_input[CONF_PASSWORD]
@@ -151,8 +182,29 @@ class MyEnergyConfigFlow(ConfigFlow, domain=DOMAIN):
                     return await self._async_signed_in()
                 return await self.async_step_method()
 
-        step_id = "reauth_confirm" if self.source == SOURCE_REAUTH else "user"
-        return self.async_show_form(step_id=step_id, data_schema=STEP_USER_SCHEMA, errors=errors)
+        if self.source == SOURCE_REAUTH:
+            return self._show_reauth_form(errors)
+        schema = STEP_USER_SCHEMA
+        if user_input is not None:
+            # After an error keep the portal and email chosen, so a United Energy user who
+            # mistypes the password is not quietly switched back to the default portal.
+            schema = self.add_suggested_values_to_schema(
+                schema,
+                {key: user_input[key] for key in (CONF_DISTRIBUTOR, CONF_EMAIL)},
+            )
+        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+
+    def _show_reauth_form(self, errors: dict[str, str] | None = None) -> ConfigFlowResult:
+        assert self._distributor is not None
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=CREDENTIALS_SCHEMA,
+            errors=errors or {},
+            description_placeholders={
+                "distributor": self._distributor.name,
+                "host": self._distributor.host,
+            },
+        )
 
     async def async_step_method(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Choose where the verification code is sent."""
@@ -290,7 +342,9 @@ class MyEnergyConfigFlow(ConfigFlow, domain=DOMAIN):
             _LOGGER.exception("Could not read the account details for the NMI")
             return self.async_abort(reason="unknown")
 
+        assert self._distributor is not None
         data = {
+            CONF_DISTRIBUTOR: self._distributor.key,
             CONF_NMI: nmi.nmi,
             CONF_NMI_ID: nmi.nmi_id,
             CONF_NMI_ASSIGN_ID: nmi.assign_id,
@@ -312,21 +366,30 @@ class MyEnergyConfigFlow(ConfigFlow, domain=DOMAIN):
     def _api(self) -> MyEnergyApi:
         assert self._login is not None and self._signed_in is not None
         client = MyEnergyAuraClient(
-            self._login.session, self._signed_in.cookies, context=self._signed_in.context
+            self._login.session,
+            self._login.distributor,
+            self._signed_in.cookies,
+            context=self._signed_in.context,
         )
         return MyEnergyApi(client)
 
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
         """Start again when the session has ended."""
+        try:
+            # The entry's own portal; entries from before United Energy name none (Powercor).
+            self._distributor = distributor_for(entry_data)
+        except UnknownDistributor:
+            _LOGGER.error("The entry names a distributor this version does not know")
+            return self.async_abort(reason="unknown_distributor")
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Ask for the password again."""
+        """Ask for the email and password again, for the entry's distributor."""
         if user_input is None:
-            return self.async_show_form(step_id="reauth_confirm", data_schema=STEP_USER_SCHEMA)
-        return await self.async_step_user(user_input)
+            return self._show_reauth_form()
+        return await self._async_step_credentials(user_input)
 
 
 class MyEnergyOptionsFlow(TariffOptionsFlow):

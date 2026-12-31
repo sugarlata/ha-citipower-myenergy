@@ -20,6 +20,7 @@ from aiohttp import web
 
 from custom_components.citipower_myenergy.api import MyEnergyApi
 from custom_components.citipower_myenergy.aura import MyEnergyAuraClient
+from custom_components.citipower_myenergy.distributors import CITIPOWER_POWERCOR, DISTRIBUTORS
 from custom_components.citipower_myenergy.exceptions import (
     MyEnergyApiError,
     MyEnergyAuthError,
@@ -104,16 +105,18 @@ async def portal(serve) -> FakePortal:
         [
             ("POST", "/s/sfsites/aura", fake.aura),
             ("GET", "/s/energy-usage", fake.usage_page),
-            ("GET", "/session", fake.session_time),
+            ("GET", "/_nc_external/system/security/session/SessionTimeServlet", fake.session_time),
         ]
     )
     return fake
 
 
 @pytest.fixture
-async def api() -> AsyncIterator[MyEnergyApi]:
+async def api(portal: FakePortal) -> AsyncIterator[MyEnergyApi]:
+    # After ``portal``, so the distributor looked up is the one pointed at the local server.
+    distributor = DISTRIBUTORS[CITIPOWER_POWERCOR]
     async with aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True)) as session:
-        yield MyEnergyApi(MyEnergyAuraClient(session, {}, CONTEXT))
+        yield MyEnergyApi(MyEnergyAuraClient(session, distributor, {}, CONTEXT))
 
 
 async def test_the_api_exposes_its_client(api: MyEnergyApi) -> None:

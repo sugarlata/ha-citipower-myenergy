@@ -5,8 +5,8 @@ no documented API, and anything here can change when CitiPower/Powercor or
 Salesforce ship a release. Values shown are placeholders.
 
 Host: `https://myenergy.powercor.com.au`. Salesforce Experience Cloud site
-(app `siteforce:communityApp`), shared with United Energy (brand `UE`).
-CitiPower/Powercor brand is `VPN`.
+(app `siteforce:communityApp`), shared with United Energy (brand `UE`, host
+`https://myenergy.ue.com.au`). CitiPower/Powercor brand is `VPN`.
 
 ## TLS
 

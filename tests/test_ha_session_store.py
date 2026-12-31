@@ -24,6 +24,7 @@ from custom_components.citipower_myenergy.const import (
     SESSION_STORAGE_KEY,
     STORAGE_VERSION,
 )
+from custom_components.citipower_myenergy.distributors import CITIPOWER_POWERCOR, DISTRIBUTORS
 from custom_components.citipower_myenergy.models import AccountInfo
 from custom_components.citipower_myenergy.nem12 import Channel
 from custom_components.citipower_myenergy.portal import AuraContext
@@ -232,7 +233,8 @@ async def test_setup_resumes_from_the_kept_session_for_the_same_sign_in(
     assert await hass.config_entries.async_setup(entry.entry_id)
 
     args, kwargs = client.call_args
-    assert args[1] == COOKIES  # the rotated cookies, not the ones saved at sign-in
+    assert args[1] is DISTRIBUTORS[CITIPOWER_POWERCOR]  # no distributor stored: Powercor
+    assert args[2] == COOKIES  # the rotated cookies, not the ones saved at sign-in
     assert kwargs["context"] == CONTEXT  # so no page needs loading before the first call
 
 
@@ -244,7 +246,7 @@ async def test_setup_ignores_a_session_kept_for_a_different_sign_in(
     assert await hass.config_entries.async_setup(entry.entry_id)
 
     args, kwargs = client.call_args
-    assert args[1] == ENTRY_COOKIES
+    assert args[2] == ENTRY_COOKIES
     assert kwargs["context"] is None
 
 
@@ -255,7 +257,7 @@ async def test_setup_without_a_kept_session_uses_the_entry_cookies(
     assert await hass.config_entries.async_setup(entry.entry_id)
 
     args, kwargs = client.call_args
-    assert args[1] == ENTRY_COOKIES
+    assert args[2] == ENTRY_COOKIES
     assert kwargs["context"] is None
 
 

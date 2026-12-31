@@ -5,6 +5,11 @@ Imports your smart meter's interval data from the CitiPower/Powercor
 long-term statistics, so it shows on the **Energy dashboard**, including the
 up to two years of history the portal already holds.
 
+> **United Energy (untested).** United Energy runs the same portal at
+> [myenergy.ue.com.au](https://myenergy.ue.com.au), and you can choose it during setup. The
+> code is in place, but a United Energy sign-in has not yet completed a live test in Home
+> Assistant, so treat it as experimental and report what you find.
+
 - 5-minute meter readings, rolled up into hourly statistics
 - Grid import (`E1`), plus grid export (`B1`) and any other channels your meter reports
 - Full history import on first setup, then a rolling re-check of the last week
@@ -28,8 +33,9 @@ up to two years of history the portal already holds.
    **CitiPower & Powercor myEnergy** and download it (no custom repository needed).
 2. Restart Home Assistant.
 3. **Settings → Devices & services → Add integration → CitiPower & Powercor myEnergy**.
-4. Enter your myEnergy email and password, choose email or SMS, and enter the
-   6-digit code.
+4. Choose your distributor (**CitiPower / Powercor**, or **United Energy**, which is untested),
+   enter your myEnergy email and password, choose email or SMS, and enter the 6-digit code.
+   Re-signing in later uses the same distributor and doesn't ask again.
 
 The first import of history takes about half a minute.
 
@@ -289,8 +295,8 @@ the NMI, address and cookies.
 ## How it works
 
 myEnergy is a Salesforce Experience Cloud site. Sign-in is
-`LightningLoginFormController.communityLogin` (the email gets a `.VPN` suffix,
-as the portal's own login form adds), then `frontdoor.jsp`, then the
+`LightningLoginFormController.communityLogin` (the email gets a `.VPN` suffix for
+CitiPower/Powercor or `.UE` for United Energy, as the portal's own login form adds), then `frontdoor.jsp`, then the
 `MFA_Enabler` Visualforce page: `MFAEnablerController.initiateMFA` sends the
 code and `verifyMFA` checks it. Data comes from
 `EnergyInformationController.getMeterData` in *Customer Access NEM12* format,
@@ -304,10 +310,13 @@ problem for Yarra Valley Water's portal.
 ## Limitations
 
 - This is not an official API. Portal changes can break it.
-- United Energy uses the same portal with a different username suffix; it is
-  not supported yet.
+- United Energy support has not been tested live yet. Its sign-in uses the same steps as
+  CitiPower/Powercor's, but its verification step, data responses and session lifetime
+  have not been seen.
+- Entries set up before United Energy support store no distributor and are treated as
+  CitiPower/Powercor; they keep working without signing in again.
 - Accounts that have never completed MFA setup in a browser need to sign in once
-  at myenergy.powercor.com.au first.
+  at their myEnergy portal (myenergy.powercor.com.au or myenergy.ue.com.au) first.
 - Cost estimates can differ slightly from a bill around daylight saving. The meter data is on
   fixed AEST (NEM time) and a daylight-saving tariff prices on the wall clock, so an hour at a
   day edge, or on a 23- or 25-hour changeover day, can be counted differently. Expect a small

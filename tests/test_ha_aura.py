@@ -20,8 +20,14 @@ from typing import Any
 import aiohttp
 import pytest
 from aiohttp import web
+from yarl import URL
 
 from custom_components.citipower_myenergy import aura
+from custom_components.citipower_myenergy.distributors import (
+    CITIPOWER_POWERCOR,
+    DISTRIBUTORS,
+    UNITED_ENERGY,
+)
 from custom_components.citipower_myenergy.exceptions import (
     MyEnergyApiError,
     MyEnergyAuthError,
@@ -32,6 +38,11 @@ from custom_components.citipower_myenergy.portal import AuraContext
 FIXTURES = Path(__file__).parent / "fixtures"
 TOKEN_VALUE = "fake-csrf-token"
 OLD_CONTEXT = AuraContext(context={"fwuid": "stale", "app": "siteforce:communityApp"}, token="old")
+
+
+def _portal():
+    """CitiPower/Powercor, at the local server once ``serve`` has run (looked up per call)."""
+    return DISTRIBUTORS[CITIPOWER_POWERCOR]
 
 
 def ok(return_value: Any) -> str:
@@ -123,7 +134,7 @@ class BrokenSession:
 
 
 def _client(session, on_change=None, context=OLD_CONTEXT, cookies=None):
-    return aura.MyEnergyAuraClient(session, cookies or {}, context, on_change)
+    return aura.MyEnergyAuraClient(session, _portal(), cookies or {}, context, on_change)
 
 
 # --- headers and cookies -------------------------------------------------------------
@@ -135,13 +146,18 @@ def test_page_and_xhr_headers_differ_the_way_a_navigation_and_a_background_call_
     assert page["Upgrade-Insecure-Requests"] == "1"
     assert page["Accept"].startswith("text/html")
 
-    xhr = aura.xhr_headers(referer="https://example.invalid/r", content_type="application/json")
+    xhr = aura.xhr_headers(
+        _portal(), referer="https://example.invalid/r", content_type="application/json"
+    )
     assert xhr["Sec-Fetch-Mode"] == "cors"
     assert xhr["Referer"] == "https://example.invalid/r"
     assert xhr["Content-Type"] == "application/json"
     assert "Upgrade-Insecure-Requests" not in xhr
     # The browser's form encoding is the default.
-    assert aura.xhr_headers()["Content-Type"] == "application/x-www-form-urlencoded; charset=UTF-8"
+    assert (
+        aura.xhr_headers(_portal())["Content-Type"]
+        == "application/x-www-form-urlencoded; charset=UTF-8"
+    )
 
 
 async def test_client_seeds_the_jar_and_keeps_only_cookies_worth_restoring(
@@ -223,7 +239,7 @@ async def test_a_dead_network_is_cannot_connect(session, error, message) -> None
 async def test_the_context_comes_from_the_page_and_the_token_from_its_cookie(
     portal: FakePortal, session
 ) -> None:
-    context = await aura.async_load_page_context(session, aura.USAGE_PAGE)
+    context = await aura.async_load_page_context(session, _portal().usage_page)
 
     assert context.token == TOKEN_VALUE
     assert context.context["fwuid"]
@@ -236,7 +252,7 @@ async def test_a_page_without_a_token_announcement_gets_the_literal_null(
 ) -> None:
     portal.page = portal.page.replace("eikoocnekot", "not-a-token-announcement")
 
-    context = await aura.async_load_page_context(session, aura.USAGE_PAGE)
+    context = await aura.async_load_page_context(session, _portal().usage_page)
     assert context.token == "null"
 
 
@@ -244,7 +260,7 @@ async def test_a_named_but_unset_token_cookie_is_an_api_error(portal: FakePortal
     portal.set_token_cookie = False  # the page names the cookie but the server never sends it
 
     with pytest.raises(MyEnergyApiError, match="did not set it"):
-        await aura.async_load_page_context(session, aura.USAGE_PAGE)
+        await aura.async_load_page_context(session, _portal().usage_page)
 
 
 async def test_a_page_without_a_descriptor_is_an_api_error_that_names_the_page(
@@ -283,7 +299,15 @@ async def test_an_aura_post_carries_what_the_browser_sends(portal: FakePortal, s
     context = AuraContext(context={"fwuid": "fw", "app": "siteforce:communityApp"}, token="tok")
 
     result = await aura.async_post_aura(
-        session, context, "SomeClass", "someMethod", {"a": 1}, "/s/energy-usage", aura.USAGE_PAGE, 7
+        session,
+        _portal(),
+        context,
+        "SomeClass",
+        "someMethod",
+        {"a": 1},
+        "/s/energy-usage",
+        _portal().usage_page,
+        7,
     )
 
     assert result == {"data": [1, 2]}
@@ -299,7 +323,7 @@ async def test_an_aura_post_carries_what_the_browser_sends(portal: FakePortal, s
         {"a": 1},
     )
     headers = portal.headers[0]
-    assert headers["Referer"] == aura.USAGE_PAGE
+    assert headers["Referer"] == _portal().usage_page
     assert headers["Content-Type"].startswith("application/x-www-form-urlencoded")
 
 
@@ -307,7 +331,7 @@ async def test_the_anti_hijacking_prefix_is_stripped(portal: FakePortal, session
     portal.replies = [(200, "while(1);\n" + ok("payload"))]
 
     result = await aura.async_post_aura(
-        session, OLD_CONTEXT, "C", "m", None, "/s/energy-usage", aura.USAGE_PAGE
+        session, _portal(), OLD_CONTEXT, "C", "m", None, "/s/energy-usage", _portal().usage_page
     )
     assert result == "payload"
 
@@ -318,7 +342,7 @@ async def test_a_refused_request_is_an_auth_error(portal: FakePortal, session, s
 
     with pytest.raises(MyEnergyAuthError, match=f"HTTP {status}"):
         await aura.async_post_aura(
-            session, OLD_CONTEXT, "C", "m", None, "/s/energy-usage", aura.USAGE_PAGE
+            session, _portal(), OLD_CONTEXT, "C", "m", None, "/s/energy-usage", _portal().usage_page
         )
 
 
@@ -328,14 +352,14 @@ async def test_an_empty_server_error_is_cannot_connect_but_one_with_a_body_is_re
     portal.replies = [(502, "   ")]
     with pytest.raises(MyEnergyCannotConnect, match="HTTP 502"):
         await aura.async_post_aura(
-            session, OLD_CONTEXT, "C", "m", None, "/s/energy-usage", aura.USAGE_PAGE
+            session, _portal(), OLD_CONTEXT, "C", "m", None, "/s/energy-usage", _portal().usage_page
         )
 
     # A 500 that still carries an Aura body is parsed like any other (here, an error action).
     portal.replies = [(500, OUT_OF_SYNC)]
     with pytest.raises(MyEnergyApiError, match="clientOutOfSync"):
         await aura.async_post_aura(
-            session, OLD_CONTEXT, "C", "m", None, "/s/energy-usage", aura.USAGE_PAGE
+            session, _portal(), OLD_CONTEXT, "C", "m", None, "/s/energy-usage", _portal().usage_page
         )
 
 
@@ -370,7 +394,7 @@ async def test_aura_failures_map_onto_the_exception_hierarchy(
 
     with pytest.raises(error, match=match):
         await aura.async_post_aura(
-            session, OLD_CONTEXT, "C", "m", None, "/s/energy-usage", aura.USAGE_PAGE
+            session, _portal(), OLD_CONTEXT, "C", "m", None, "/s/energy-usage", _portal().usage_page
         )
 
 
@@ -385,12 +409,13 @@ async def test_a_failed_aura_post_is_cannot_connect(session, error, message) -> 
     with pytest.raises(MyEnergyCannotConnect, match=message):
         await aura.async_post_aura(
             BrokenSession(session, error),
+            _portal(),
             OLD_CONTEXT,
             "C",
             "m",
             None,
             "/s/energy-usage",
-            aura.USAGE_PAGE,
+            _portal().usage_page,
         )
 
 
@@ -527,3 +552,23 @@ async def test_small_resources_are_read_up_to_500_characters(serve, session) -> 
 async def test_a_failed_small_read_is_none_not_an_exception(session, error) -> None:
     client = _client(BrokenSession(session, error))
     assert await client.async_get_text("https://example.invalid/x") is None
+
+
+# --- per distributor -------------------------------------------------------------------
+
+
+def test_background_requests_carry_the_distributors_own_origin_and_page() -> None:
+    for portal in (DISTRIBUTORS[CITIPOWER_POWERCOR], DISTRIBUTORS[UNITED_ENERGY]):
+        headers = aura.xhr_headers(portal)
+        assert headers["Origin"] == portal.base_url
+        assert headers["Referer"] == portal.usage_page
+
+
+async def test_restored_cookies_are_scoped_to_the_entrys_portal(session) -> None:
+    """A United Energy entry's cookies go to the United Energy host, and never to Powercor's."""
+    ue, powercor = DISTRIBUTORS[UNITED_ENERGY], DISTRIBUTORS[CITIPOWER_POWERCOR]
+    client = aura.MyEnergyAuraClient(session, ue, {"sid": "ue-session"})
+
+    assert client.distributor is ue
+    assert session.cookie_jar.filter_cookies(URL(ue.usage_page))["sid"].value == "ue-session"
+    assert "sid" not in session.cookie_jar.filter_cookies(URL(powercor.usage_page))

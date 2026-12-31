@@ -14,7 +14,6 @@ from .const import (
     APEX_NMI_LIST_METHOD,
     APEX_USAGE_PAGE_CLASS,
     METER_DATA_FORMAT,
-    SESSION_TIME_URL,
 )
 from .models import (
     AccountInfo,
@@ -84,4 +83,5 @@ class MyEnergyApi:
 
     async def async_session_seconds(self) -> int | None:
         """Return how long the portal says the session has left, if it says."""
-        return session_seconds_remaining(await self._client.async_get_text(SESSION_TIME_URL))
+        url = self._client.distributor.session_time_url
+        return session_seconds_remaining(await self._client.async_get_text(url))

@@ -143,7 +143,7 @@ rules:
     comment: README Limitations section.
   docs-supported-devices:
     status: todo
-    comment: There is no section stating which networks and meters work (CitiPower and Powercor are supported, United Energy is not). It is one bullet under Limitations.
+    comment: There is no section stating which networks and meters work (CitiPower and Powercor are supported; United Energy can be chosen at setup but is untested). It is the README introduction and bullets under Limitations.
   docs-supported-functions:
     status: done
     comment: README Entities table.

@@ -886,6 +886,61 @@ statuses, a reason for every exemption, Bronze with no todo).
   device per entry), `reconfiguration-flow` (debatable: credentials go through reauth, the NMI is
   the entry's identity).
 
+## Phase 8: United Energy
+
+United Energy (UE) runs the same Salesforce site at `https://myenergy.ue.com.au`. A distributor
+is chosen at setup and stored in the entry (`distributor`: `citipower_powercor` or
+`united_energy`); entries without one are CitiPower/Powercor. `distributors.py` holds the table and
+every URL is derived from it; the login, Aura client and API take a `Distributor` explicitly.
+
+Confirmed from a real UE browser sign-in (31 Dec 2026, by the user, before any code ran):
+
+- Host `https://myenergy.ue.com.au`; username suffix `.UE`.
+- Same `LightningLoginFormController.communityLogin` call; then `/secur/frontdoor.jsp`, then
+  `/apex/MFA_Enabler` offering email and SMS. The MFA page URL had
+  `retURL=%2Fapex%2FCommunitiesLanding` (Powercor: `%2Fs%2F`). The client does not depend on it
+  (`test_the_return_path_the_portal_names_does_not_matter`, staged).
+- The UE host sends its full TLS chain, including the intermediate shipped in `certs/`.
+
+Captured from a UE browser sign-in and download (31 Dec 2026, HAR scrubbed on the
+user's machine, then by hand; `tests/fixtures/united_energy/`).
+These are the browser's responses, not the integration's:
+
+- Every step answers as Powercor's does: `communityLogin`, `frontdoor.jsp`, the MFA page (same
+  Visualforce page id and form; `brand = "UE"`), `initiateMFA`/`verifyMFA`, the final form post,
+  the signed-in page, the NMI list, account info, `getMeterData`, `SessionTimeServlet`.
+- This sign-in's return path was `/s/` throughout, as Powercor's (unlike the earlier one above).
+- The login page has a descriptor (`siteforce:loginApp2`) and no `eikoocnekot`, confirming the
+  literal `"null"` Aura token for UE too.
+- `companyName` is `"United Energy"`. The account sees two NMIs, one with no description.
+- NEM12 is **30-minute** (Powercor: 5-minute); the response has no `formatType` key.
+- `SessionTimeServlet` gives `{"sp":…,"sr":…}` as Powercor's does.
+
+Built and tested offline, each distributor's tests replaying its own captures:
+
+- [x] Distributor table, explicit passing, no module globals (`test_distributors.py`).
+- [x] Sign-in tests run against both distributors on their own captures: suffix, `Origin`,
+      `retURL` independence (`test_ha_auth.py`); UE parsing (`test_united_energy_fixtures.py`).
+- [x] Config flow: distributor choice (default CitiPower/Powercor), kept after a failed password;
+      reauth uses the stored distributor and does not ask; unknown distributor aborts reauth and
+      fails setup (`test_ha_distributors.py`).
+- [x] An older entry (no distributor) loads and reauths as CitiPower/Powercor without rewriting.
+- [x] A Powercor entry and a UE entry loaded and polled together, each reaching only its own
+      server with its own cookies, and sending back the company that server's account info named.
+
+Live test (UE account, user's Home Assistant). Record findings under each item:
+
+- [ ] Sign-in with SMS and with email. Does `startUrl: "/s/"` work, or does UE need another value?
+- [ ] `initiateMFA` / `verifyMFA` and the final form post complete; `/s/energy-usage` loads
+      signed in (watch for a bounce through `/apex/CommunitiesLanding`, which `aura._is_login_url`
+      would read as a dead session).
+- [ ] NMI list, account info and `getMeterData` work from the integration (the browser's
+      responses are captured: `companyName` "United Energy", 30-minute NEM12).
+- [ ] History import matches the UE portal for a few days; Energy dashboard shows it.
+- [ ] Restart: the session is resumed without signing in again.
+- [ ] Overnight: keep-alive holds the session (`SessionTimeServlet` `sr` readable on UE).
+- [ ] Then: drop "untested" from the README, `strings.json` and this plan; draft the PR.
+
 ## Backlog / ideas
 
 - [ ] Near-real-time data via an in-home device (researched 16 Nov 2026, not started). Powercor
@@ -898,7 +953,7 @@ statuses, a reason for every exemption, Bronze with no todo).
       integration) and an Emporia Vue Utility with ESPHome. It would be a separate integration
       that does not use the portal. First step: phone Powercor (13 24 12) or CitiPower (13 12 80)
       about the meter model, the fee and the report interval. Mostly second-hand forum reports.
-- [ ] United Energy support: same portal, different username suffix (brand `UE`).
+- [x] United Energy support: see *Phase 8* (code done; live test pending).
 - [ ] First-time MFA enrolment (`verifyMFARegister`, `isRegistration: true`).
 - [ ] Run the first backfill as a background task so setup doesn't wait ~30 s.
 - [ ] Brand assets (icon/logo) for the HACS default store.

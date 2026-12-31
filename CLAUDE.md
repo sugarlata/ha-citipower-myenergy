@@ -5,7 +5,8 @@ Guidance for Claude Code sessions working in this repository.
 ## What this is
 
 A Home Assistant custom integration (HACS) that signs in to the CitiPower &
-Powercor **myEnergy** portal (`https://myenergy.powercor.com.au`), downloads
+Powercor **myEnergy** portal (`https://myenergy.powercor.com.au`), or United
+Energy's copy of it (`https://myenergy.ue.com.au`, untested), downloads
 smart-meter interval data (NEM12) and writes it into Home Assistant's
 long-term statistics for the Energy dashboard. The design copies
 [gheydon/ha-yvw](https://github.com/gheydon/ha-yvw), which does the same for
@@ -41,7 +42,8 @@ registers the package as a bare namespace, so the parser tests still run.
 
 ```
 custom_components/citipower_myenergy/
-  const.py          URLs, Apex class/method names, tunables, config keys
+  const.py          Apex class/method names, tunables, config keys
+  distributors.py   PURE: Distributor (host, username suffix, derived URLs) per portal
   exceptions.py     MyEnergyError hierarchy (no HA imports)
   portal.py         PURE: Aura + Visualforce-remoting parsing, MFA page parsing
   nem12.py          PURE: NEM12 parser → hourly kWh per channel (AEST)
@@ -70,16 +72,17 @@ custom_components/citipower_myenergy/
   repairs.py        HA: the Repairs fix flow for a cost statistic that does not join
   (cost statistics and the opt-in per-period statistics live in statistics.py)
 tests/
-  fixtures/         anonymised real portal responses (see docs/TESTING.md)
+  fixtures/         anonymised real portal responses (see docs/TESTING.md); united_energy/ for UE
   test_portal.py    pure
   test_nem12.py     pure
+  test_united_energy_fixtures.py  pure (the parsers against the UE captures)
   test_tariff*.py   pure (tariff pricing, per-period breakdown, form helpers)
   test_ha_*.py      need pytest-homeassistant-custom-component
 ```
 
 ## Rules
 
-- **Keep `portal.py`, `nem12.py`, `models.py`, `exceptions.py` free of Home
+- **Keep `portal.py`, `nem12.py`, `models.py`, `exceptions.py`, `distributors.py` free of Home
   Assistant and aiohttp imports.** They are the part that can be tested
   anywhere, and the parsing is where most portal changes will break things.
 - **Never log or store secrets.** No passwords, verification codes, `sid`
@@ -103,6 +106,10 @@ tests/
   starting total without `_async_settled`. `_async_write_series` checks that the stored
   window joins the row before it (running total = previous total + own state); keep that.
   Logs and the write trail name a statistic by its short label, never the NMI.
+- **Every portal URL comes from a `Distributor`** (`distributors.py`), passed explicitly to
+  `MyEnergyLogin` and `MyEnergyAuraClient`. Never add URL or suffix globals: entries for
+  CitiPower/Powercor and United Energy can be loaded at once. An entry without a `distributor`
+  key is CitiPower/Powercor; never rename the domain, statistic ids or entity ids for UE.
 - **All portal traffic goes through `tls.async_create_session`.** The portal omits its
   TLS intermediate certificate, so HA's own client session fails verification. Never
   disable verification to work around it.
@@ -132,3 +139,7 @@ These are the most likely causes of a first-run failure. Each one has a
    an error asking the user to finish setup in a browser.
 6. Accounts with solar should produce a `B1` channel. Only an `E1`-only account
    has been seen.
+7. **United Energy** is assumed to behave like CitiPower/Powercor past the MFA page
+   (`startUrl`, remoting, final form, data calls, NEM12, session). Every response has been
+   captured from a browser (`tests/fixtures/united_energy/`) and the tests replay them, but the
+   integration has not yet signed in live. See `PLAN.md` Phase 8.

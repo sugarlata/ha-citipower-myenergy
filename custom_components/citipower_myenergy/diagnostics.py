@@ -18,6 +18,7 @@ from .const import (
     CONF_TARIFF,
 )
 from .coordinator import MyEnergyConfigEntry
+from .distributors import distributor_for
 from .exceptions import TariffError
 from .tariff import Tariff, period_slugs, supply_mode_of
 
@@ -65,6 +66,9 @@ async def async_get_config_entry_diagnostics(
     data = coordinator.data
     return {
         "entry": async_redact_data(dict(entry.data), TO_REDACT),
+        # The portal in use: the entry's own, or CitiPower/Powercor for an entry that predates
+        # the choice and stores none. Not an identifier.
+        "distributor": distributor_for(entry.data).key,
         "options": dict(entry.options),
         "cost_tracking": _cost_tracking(entry),
         # The last writes and any statistic whose running total does not join. Statistics are

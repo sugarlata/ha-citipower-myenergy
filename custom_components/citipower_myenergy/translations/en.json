@@ -3,10 +3,14 @@
     "step": {
       "user": {
         "title": "Sign in to myEnergy",
-        "description": "Use the email and password you use at myenergy.powercor.com.au. The password is only used to sign in and is not stored.",
+        "description": "Choose your electricity distributor, then use the email and password you use at its myEnergy portal: myenergy.powercor.com.au for CitiPower and Powercor, myenergy.ue.com.au for United Energy. The password is only used to sign in and is not stored.",
         "data": {
+          "distributor": "Distributor",
           "email": "Email",
           "password": "Password"
+        },
+        "data_description": {
+          "distributor": "The network that owns your meter, as named on your bill. Support for United Energy is new and not yet tested."
         }
       },
       "method": {
@@ -33,7 +37,7 @@
       },
       "reauth_confirm": {
         "title": "Sign in to myEnergy again",
-        "description": "The myEnergy session has ended. Sign in again to resume importing readings; a new verification code will be sent.",
+        "description": "The myEnergy session with {distributor} ({host}) has ended. Sign in again to resume importing readings; a new verification code will be sent.",
         "data": {
           "email": "Email",
           "password": "Password"
@@ -54,6 +58,7 @@
       "already_configured": "This NMI is already set up.",
       "reauth_successful": "Signed in again. Readings will resume.",
       "wrong_account": "That login cannot see the NMI this entry follows.",
+      "unknown_distributor": "This entry names a distributor this version of the integration does not know. Update the integration, or remove the entry and set it up again.",
       "no_nmis": "This login has no active NMIs with energy usage data.",
       "cannot_connect": "Could not reach myEnergy. Try again shortly.",
       "unknown": "Something unexpected went wrong. The log has the details."
@@ -273,6 +278,12 @@
     }
   },
   "selector": {
+    "distributor": {
+      "options": {
+        "citipower_powercor": "CitiPower / Powercor",
+        "united_energy": "United Energy"
+      }
+    },
     "tariff_type": {
       "options": {
         "flat": "Flat rate",
